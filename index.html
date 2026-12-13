@@ -43,6 +43,23 @@
 .folded .village-banner{padding-left:80px}
 }
 .bottom-panels{grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+#sidebar .fold{width:42px;height:42px;padding:0;display:grid;place-items:center;align-self:flex-start;font-size:22px}
+.section-title.record-heading{display:block}
+.record-heading h1{margin:0 0 14px}
+.record-heading .lookup{display:grid;grid-template-columns:minmax(0,1fr);width:min(100%,660px);justify-items:start}
+.lookup label{width:100%}
+.lookup button{margin-top:2px}
+.ncd-line{grid-template-columns:minmax(100px,1fr) minmax(15px,3fr) auto}
+.ncd-line b{font-variant-numeric:tabular-nums}
+.dash-extra .bar strong{white-space:nowrap}
+.dash-extra .grid{margin-top:12px;align-items:start}
+.dash-extra summary{font-size:1rem}
+.disease-plot .dash-ring{background:#e6efff}
+.disease-plot li{grid-template-columns:8px minmax(0,1fr) auto}
+.disease-plot li b{white-space:nowrap}
+#memberQuery{border:2px solid #4266b6}
+#memberMatches{font-size:.9rem;color:#254895}
+@media(max-width:540px){.disease-plot{flex-wrap:wrap}.disease-plot ul{min-width:165px}.ncd-line{grid-template-columns:1fr auto}.ncd-line .dash-meter{grid-row:2;grid-column:1/-1}.dash-extra .bar{font-size:13px}}
 </style></head><body><div id="app"></div><dialog id="editor"></dialog><div id="toast" role="status" aria-live="polite"></div><script>
 function workbook(rows){
   const encoder=new TextEncoder();
@@ -227,20 +244,6 @@ function extraControls(f,record,v){
     return '<fieldset><legend>วันที่วินิจฉัยครั้งแรก (พ.ศ.) · กรอกเฉพาะที่ทราบ</legend><div class="dateparts">'+['วัน','เดือน','ปี พ.ศ.'].map((label,i)=>'<label>'+label+'<input type="number" name="'+esc(f.name)+'_'+i+'" min="'+[1,1,2400][i]+'" max="'+[31,12,9999][i]+'" value="'+esc(parts[i]||'')+'"></label>').join('')+'</div></fieldset>';
   }
 }
-function dashboardTotals(a){
-  const people=new Set(a.people.map(p=>p.id)),houses=new Set(a.houses.map(h=>h.id));
-  return '<section class="card"><h2>จำนวนรายการตามหมวดสำรวจ</h2><p class="muted">แตะชื่อหมวดเพื่อดูสรุปตามสิทธิ์ของคุณ · รายการ NCD ที่ไม่มีวันที่ไม่นับในยอดรอบปี</p><div class="surveyCounts">'+Object.entries(state.schema).map(([k,s])=>{
-    const list=k==='house'?a.houses:k==='person'?a.people:rows(k).filter(r=>(s.scope==='house'?houses:people).has(r.parent));
-    const field=s.fields.find(f=>f.name===({health:'ประวัติ.disease',elder:'mobility',access:'issues',screen:'risk',chronic:'main'}[k]))||s.fields.find(f=>f.options?.length);
-    let detail='';
-    if(field){
-      const counts=field.options.map(x=>[x,list.filter(r=>[].concat(r.data[field.name]||[]).includes(x)).length]);
-      detail='<strong>'+esc(field.label)+'</strong>'+privateBreakdown(counts,list.length)[0].map(([label,n])=>'<div>'+esc(label)+' · '+figure(n)+'</div>').join('');
-    }else detail='สำรวจแล้ว '+figure(safeCount(a.surveyed))+' ครัวเรือน';
-    if(k==='screen')detail+='<div>ไม่ระบุวันที่ · '+figure(safeCount(list.filter(r=>!r.data.date).length))+'</div>';
-    return '<div><details class="summary-'+k+'"><summary>'+esc(s.title)+'<b>'+figure(list.length)+'</b></summary>'+detail+'</details></div>';
-  }).join('')+'</div></section>';
-}
 let polling=false;
 async function updateDashboard(){
   if((!endpoint()&&!appsScript())||polling||document.hidden||editor.open||page!=='dashboard'||!document.querySelector('.dash-content'))return;
@@ -251,9 +254,9 @@ async function updateDashboard(){
     if(session!==token||original!==state||editor.open||page!=='dashboard')return;
     if(original)state=prepare(next);
     else {publicData=next;publicError='';}
-    const opened=[...document.querySelectorAll('details[open]')].map(x=>x.className);
+    const opened=new Map([...document.querySelectorAll('#main details')].map(x=>[x.className,x.open]));
     renderMain();
-    document.querySelectorAll('details').forEach(x=>{if(opened.includes(x.className))x.open=true});
+    document.querySelectorAll('details').forEach(x=>{if(opened.has(x.className))x.open=opened.get(x.className)});
   }catch(e){
     if(session===token&&original===state&&page==='dashboard'){
       const badge=document.querySelector('.dash-status .pill');
@@ -326,7 +329,7 @@ function layoutHTML(authenticated) {
     '<button class="nav" data-action="login">'+icon(12)+'เข้าสู่ระบบ</button>';
   const toolbar=page==='dashboard'?'':('<header class="top"><div><button class="menu" data-action="menu" aria-label="เปิดเมนู" aria-expanded="false">☰</button><strong>'+product+
     '</strong><span class="pill">Google Sheets · เชื่อมต่อแล้ว</span></div><div><span>'+esc(state.user.name)+'</span></div></header>');
-  return '<div class="layout '+(folded?'folded':'')+'"><aside id="sidebar"><button class="fold" data-action="menu" aria-controls="sidebar">☰ พับเมนู</button>'+brand()+
+  return '<div class="layout '+(folded?'folded':'')+'"><aside id="sidebar"><button class="fold" data-action="menu" aria-controls="sidebar" aria-label="ปิดเมนู">☰</button>'+brand()+
     '<nav aria-label="เมนูหลัก">'+nav+'</nav><div class="sidebar-actions">'+access+'</div></aside><div>'+toolbar+
     '<main class="content dashboard-main '+(page==='dashboard'?'dashboard-screen':'')+'" id="main"></main></div></div>';
 }
@@ -353,10 +356,15 @@ function analytics(){
   function latest(list, personId) {
     return list.filter(r=>r.parent===personId).sort((a,b)=>val(b,'date').localeCompare(val(a,'date'))||b.updated.localeCompare(a.updated))[0];
   }
-  function diseases(personId) {
-    return new Set([...rows('health').filter(r=>r.parent===personId).flatMap(r=>val(r,'ประวัติ.disease')||[]),
-      ...rows('chronic').filter(r=>r.parent===personId).map(r=>val(r,'main'))].filter(d=>d!=='ไม่มีโรคประจำตัว'));
+  const diagnosesByPerson=new Map();
+  function addDisease(id,label){
+    if(!label||label==='ไม่มีโรคประจำตัว')return;
+    if(!diagnosesByPerson.has(id))diagnosesByPerson.set(id,new Set());
+    diagnosesByPerson.get(id).add(label);
   }
+  for(const r of rows('health'))for(const d of [].concat(r.data['ประวัติ.disease']||[]))addDisease(r.parent,d);
+  for(const r of rows('chronic'))addDisease(r.parent,r.data.main);
+  const diseases=id=>diagnosesByPerson.get(id)||new Set();
   const people=rows('person').filter(r=>{
     if(!houseIds.has(r.parent))return false;
     if(filters.disease&&!diseases(r.id).has(filters.disease))return false;
@@ -390,18 +398,24 @@ function analytics(){
     ['เด็กอายุ 0–5 ปี',count(p=>age(p)<=5)],['สตรีวัยเจริญพันธุ์',count(p=>has('maternal',p,r=>val(r,'fertile')==='ใช่'))],
     ['หญิงตั้งครรภ์',count(p=>has('maternal',p,r=>val(r,'pregnancy')==='ใช่'))]
   ];
-  const problems=options('community','problems').map(x=>[x,rows('community').filter(r=>houses.some(h=>h.id===r.parent)&&(val(r,'problems')||[]).includes(x)).length]).sort((a,b)=>b[1]-a[1]);
+  const commonNames=['เบาหวาน','ความดันโลหิตสูง','ไขมันในเลือดสูง','โรคหัวใจ'];
+  const sick=count(p=>diseases(p.id).size>0);
+  const otherSick=count(p=>[...diseases(p.id)].some(x=>!commonNames.includes(x)));
+  const names=new Set(options('health','ประวัติ.disease').filter(x=>x!=='ไม่มีโรคประจำตัว'));
+  for(const p of people)for(const d of diseases(p.id))names.add(d);
+  const diseaseRows=[...names].map(x=>[x,count(p=>diseases(p.id).has(x))]);
+  const homeIds=new Set(houses.map(h=>h.id));
+  const problems=options('community','problems').map(x=>[x,new Set(rows('community').filter(r=>homeIds.has(r.parent)&&(r.data.problems||[]).includes(x)).map(r=>r.parent)).size]).sort((a,b)=>b[1]-a[1]);
   const sections=[
     ['ความครอบคลุมการสำรวจ',[['สำรวจแล้ว',surveyed],['ยังไม่สำรวจ',Math.max(total-surveyed,0)]],total],
     ['ประชากรตามช่วงอายุ',[[0,5],[6,14],[15,59],[60,130]].map(([lo,hi])=>[hi===130?'60 ปีขึ้นไป':lo+'–'+hi+' ปี',count(p=>age(p)>=lo&&age(p)<=hi)]),people.length],
-    ['โรคเรื้อรัง',[...options('health','ประวัติ.disease').filter(x=>x!=='ไม่มีโรคประจำตัว').map(x=>[x,count(p=>diseases(p.id).has(x))]),
-      ['โรคเรื้อรังอื่น ๆ',count(p=>[...diseases(p.id)].some(x=>!options('health','ประวัติ.disease').filter(x=>x!=='ไม่มีโรคประจำตัว').includes(x)))]],people.length],
+    ['โรคเรื้อรัง',diseaseRows,people.length],
     ['กลุ่มประชากรเฉพาะ',groups,people.length],
     ['การคัดกรอง NCD ในรอบปี',[['คัดกรองแล้ว',screened],...['dm','bp','cancer'].map((k,i)=>[['เบาหวาน','ความดันโลหิต','มะเร็ง'][i],count(p=>screenings.some(s=>s.parent===p.id&&val(s,k)==='ใช่'))]),['ยังไม่คัดกรอง',Math.max(eligible-screened,0)]],eligible],
 
     ['ปัญหาหลักของชุมชน',problems,houses.length]
   ];
-  return {total,surveyed,people,sex,eligible,screened,sections,houses};
+  return {total,surveyed,people,sex,eligible,screened,sections,houses,sick,otherSick};
 }
 function bars(title,values,denominator) {
   [values,denominator]=privateBreakdown(values,denominator);
@@ -411,12 +425,18 @@ function bars(title,values,denominator) {
     return '<div class="bar" tabindex="0" title="'+esc(key)+' '+figure(n)+pct+'"><span>'+esc(key)+'</span><strong>'+figure(n)+pct+'</strong><span class="track"><span class="fill" style="width:'+100*n/max+'%"></span></span></div>';
   }).join('')+'</section>';
 }
-function donut(data,total){
-  [data,total]=privateBreakdown(data,total);
-  const p=data.map(([,n])=>total?100*n/total:0);
-  const background=total?'conic-gradient(#6654bf 0 '+p[0]+'%,#db68a4 '+p[0]+'% '+(p[0]+p[1])+'%,#65aaca '+(p[0]+p[1])+'% 100%)':'#efedf8';
-  return '<section class="card"><h2>สัดส่วนประชากรตามเพศ</h2><div class="row"><div class="donut" style="background:'+background+'" aria-hidden="true"><span>'+figure(total)+'</span></div><div>'+
-    data.map(([t,n],i)=>'<p><strong style="color:'+['#5541a7','#a32d6f','#247087'][i]+'">'+esc(t)+'</strong> '+figure(n)+(n==null?'':' · '+p[i].toFixed(1)+'%')+'</p>').join('')+'</div></div></section>';
+function rate(n,base){
+  return n==null||!base?'—':(100*n/base).toFixed(1)+'%';
+}
+function breakdown(title,items,base,unit='คน'){
+  return '<section class="card"><h2>'+esc(title)+'</h2><div class="muted">จากทั้งหมด '+figure(base)+' '+unit+'</div>'+items.map(([label,n])=>
+    '<div class="bar"><span>'+esc(label)+'</span><strong>'+figure(n)+' '+unit+' · '+rate(n,base)+'</strong><span class="track"><span class="fill" style="width:'+(base?Math.min(100,100*n/base):0)+'%"></span></span></div>').join('')+'</section>';
+}
+function moreHealth(a,sensitive){
+  const cards=[breakdown('สัดส่วนประชากรตามเพศ',a.sex,a.people.length),breakdown(...a.sections[1])];
+  if(sensitive)cards.push(breakdown(...a.sections[2]),breakdown(...a.sections[3]),breakdown(...a.sections[4]));
+  cards.push(breakdown(...a.sections[5],'ครัวเรือน'));
+  return '<details open class="dash-extra"><summary>ข้อมูลสุขภาพเพิ่มเติม</summary><p class="muted">นับคนไม่ซ้ำในแต่ละหัวข้อ ผู้ตอบอาจอยู่หลายกลุ่มหรือเลือกหลายปัญหาได้ จึงอาจรวมเกิน 100%</p><div class="grid charts">'+cards.join('')+'</div></details>';
 }
 const dashboardIcons={
   check:'M4 12l5 5L20 6',
@@ -453,52 +473,38 @@ function dashboardView(authenticated){
   const sensitive=Boolean(authenticated&&state.schema.health);
   const total=a?.total??publicData?.total??68;
   const actual=a?a.surveyed:publicData?.surveyed;
-  const surveyed=smallCount(actual)||smallCount(total-actual)?null:actual;
+  const surveyed=a?actual:(smallCount(actual)||smallCount(total-actual)?null:actual);
   const percentage=surveyed==null?null:total?100*surveyed/total:0;
   const pc=percentage==null?'—':percentage.toFixed(1)+'%';
-  const disease=sensitive?privateBreakdown(a.sections[2][1],a.people.length)[0]:[];
-  const groups=sensitive?privateBreakdown(a.sections[3][1],a.people.length)[0]:[];
+  const disease=sensitive?a.sections[2][1]:[];
+  const groups=sensitive?a.sections[3][1]:[];
   const today=a?state.today:publicData?.today||new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Bangkok'}).format(new Date());
   const healthNote=authenticated?'ข้อมูลตามสิทธิ์':'เข้าสู่ระบบเพื่อดูข้อมูล';
   const kpis=[
     ['ครัวเรือนเป้าหมาย',total,1,'blue','หลังคาเรือน'],
     ['สำรวจแล้ว',surveyed,'check','mint',pc],
-    ['ประชากรทั้งหมด',safeCount(a?.people.length),2,'lilac',a?'คน':healthNote],
+    ['ประชากรทั้งหมด',a?.people.length,2,'lilac',a?'คน':healthNote],
     ['ผู้ป่วยเบาหวาน',disease[0]?.[1],'drop','peach',sensitive?'คน':healthNote],
     ['ผู้ป่วยความดันโลหิตสูง',disease[1]?.[1],'heart','rose',sensitive?'คน':healthNote]
   ].map(([label,count,key,color,note])=>'<article class="dash-kpi '+color+'"><div class="kpi-icon">'+art(key)+'</div><strong>'+figure(count)+'</strong><span>'+esc(label)+'</span><small>'+esc(note)+'</small></article>').join('');
-  const age=(a?privateBreakdown(a.sections[1][1],a.people.length)[0]:null)||[['0–5 ปี',null],['6–14 ปี',null],['15–59 ปี',null],['60 ปีขึ้นไป',null]];
+  const age=(a?a.sections[1][1]:null)||[['0–5 ปี',null],['6–14 ปี',null],['15–59 ปี',null],['60 ปีขึ้นไป',null]];
   const ageMax=Math.max(1,...age.map(x=>x[1]||0));
   const ageChart='<p class="dash-caption">ประชากรตามช่วงอายุ</p><div class="age-chart">'+age.map(([name,n],i)=>
     '<div class="age-column" tabindex="0" title="'+esc(name)+' · '+figure(n)+'"><div class="age-track"><div class="age-fill shade-'+i+'" style="--bar:'+((n||0)*100/ageMax)+'%"><b>'+figure(n)+'</b></div></div><span>'+esc(name)+'</span></div>').join('')+'</div>';
-  const common=[
-    ['เบาหวาน',disease[0]?.[1]],['ความดันโลหิตสูง',disease[1]?.[1]],['ไขมันในเลือดสูง',disease[2]?.[1]],['โรคหัวใจ',disease[3]?.[1]],
-    ['โรคอื่น ๆ',sensitive&&disease.every(([,n])=>n!=null)?disease.slice(4).reduce((sum,r)=>sum+r[1],0):null]
-  ];
+  const common=['เบาหวาน','ความดันโลหิตสูง','ไขมันในเลือดสูง','โรคหัวใจ','โรคอื่น ๆ'].map((label,i)=>[label,i===4?(sensitive?a.otherSick:null):disease.find(x=>x[0]===label)?.[1]]);
   const colors=['#2299eb','#ff8b41','#35bc90','#a765e2','#f14aa7'];
-  const diagnoses=common.reduce((sum,r)=>sum+(r[1]||0),0);
-  let edge=0;
-  const segments=common.map(([,count],i)=>{
-    const start=edge;
-    edge+=diagnoses?100*(count||0)/diagnoses:0;
-    return colors[i]+' '+start+'% '+edge+'%';
-  });
-  const diseaseChart='<div class="disease-plot"><div class="dash-ring" style="--ring:'+(diagnoses?'conic-gradient('+segments.join(',')+')':'#e9eafa')+'"><span><b>'+figure(sensitive&&common.every(([,n])=>n!=null)?diagnoses:null)+'</b><small>รายการโรค</small></span></div><ul>'+
-    common.map(([label,n],i)=>'<li tabindex="0" title="'+esc(label)+' · '+figure(n)+'"><i style="background:'+colors[i]+'"></i><span>'+esc(label)+'</span><b>'+figure(n)+'</b></li>').join('')+'</ul></div>';
+  const diseaseChart='<div class="disease-plot"><div class="dash-ring"><span><b>'+figure(sensitive?a.sick:null)+'</b><small>คนไม่ซ้ำ</small></span></div><ul>'+
+    common.map(([label,n],i)=>'<li><i style="background:'+colors[i]+'"></i><span>'+esc(label)+'</span><b>'+figure(n)+' คน</b></li>').join('')+'</ul></div>';
   const population=[
     ['ผู้สูงอายุ',age[3][1],'elder','blue'],['ผู้พิการ',groups[1]?.[1],'wheelchair','pink'],
     ['ผู้ป่วยติดเตียง',groups[3]?.[1],'bed','mint'],['เด็ก 0–5 ปี',age[0][1],'children','peach']
   ].map(([label,n,key,color])=>'<article class="pop-tile '+color+'"><div class="kpi-icon">'+art(key)+'</div><div><span>'+label+'</span><b>'+figure(n)+' <small>คน</small></b></div></article>').join('');
-  const coverage='<div class="survey-plot"><div class="dash-ring" style="--ring:conic-gradient(#6c51d2 '+(percentage||0)+'%,#e9eafa 0)"><span><b>'+pc+'</b></span></div>'+
-    '<div><p>สำรวจแล้ว <strong>'+figure(surveyed)+'</strong> จาก '+figure(total)+' หลังคาเรือน</p><p class="muted">ยังไม่สำรวจ '+figure(surveyed==null?null:Math.max(0,total-surveyed))+' หลังคาเรือน</p><div class="dash-meter"><i style="width:'+(percentage||0)+'%"></i></div>'+
-    actionFor('survey','เริ่มสำรวจข้อมูล',!a)+'</div></div>';
-
   const screenNames=['เบาหวาน','ความดันโลหิตสูง','มะเร็ง'];
   const ncd=screenNames.map((label,i)=>{
-    const count=sensitive?privateBreakdown(a.sections[4][1],a.eligible)[0][i+1][1]:null;
-    const n=count!=null&&a.eligible?100*count/a.eligible:0;
-    return '<div class="ncd-line"><span>'+label+'</span><div class="dash-meter shade-'+i+'"><i style="width:'+n+'%"></i></div><b>'+(count==null?'—':n.toFixed(0)+'%')+'</b></div>';
-  }).join('')+actionFor('screen','ดูรายละเอียดการคัดกรอง',!sensitive&&!a);
+    const count=sensitive?a.sections[4][1][i+1][1]:null;
+    const base=sensitive?a.eligible:0;
+    return '<div class="ncd-line"><span>'+label+'</span><div class="dash-meter shade-'+i+'"><i style="width:'+(base?100*count/base:0)+'%"></i></div><b>'+figure(count)+' คน · '+rate(count,base)+'</b></div>';
+  }).join('')+(sensitive?'<p class="muted">จากประชากรอายุ 15 ปีขึ้นไป '+figure(a.eligible)+' คน · เฉพาะผลที่มีวันที่ในรอบปี</p>':'')+actionFor('screen','ดูรายละเอียดการคัดกรอง',!sensitive&&!a);
   const status=authenticated||publicData?'Google Sheets · เชื่อมต่อแล้ว':publicError?'เชื่อมต่อไม่สำเร็จ':(endpoint()||appsScript())?'กำลังเชื่อมต่อ':'รอตั้งค่า Google Sheets';
   return '<header class="village-banner"><div class="village-title"><h1>บ้านโนนแดง หมู่ที่ 20</h1><p>ต.บัวบาน อ.ยางตลาด จ.กาฬสินธุ์</p></div>'+
     '<div class="village-target">'+art(1)+'<div><span>จำนวนครัวเรือนทั้งหมด</span><br><strong>'+figure(total)+'</strong> หลังคาเรือน</div></div>'+
@@ -507,10 +513,10 @@ function dashboardView(authenticated){
     '<div class="dash-content"><div class="dash-status"><span class="pill '+(authenticated||publicData?'':'warn')+'">'+status+'</span></div>'+
     (publicError&&!a?'<p class="notice">'+esc(publicError)+'</p>':'')+
     (a?'<details class="dash-filters" '+(Object.values(filters).some(Boolean)?'open':'')+'><summary>ตัวกรองแดชบอร์ด</summary>'+filterControls()+'</details>':'')+
-    '<p class="muted">ยอดกลุ่มขนาดเล็กอาจถูกซ่อนเพื่อคุ้มครองความเป็นส่วนตัว</p><div class="dash-kpis">'+kpis+'</div>'+
+    '<div class="dash-kpis">'+kpis+'</div>'+
     '<div class="dash-panels top-panels">'+panel('สถานการณ์สุขภาพชุมชน','chart',ageChart)+panel('โรคเรื้อรังที่พบบ่อย','heart',diseaseChart)+panel('กลุ่มประชากรเฉพาะ',2,'<div class="population-grid">'+population+'</div>')+'</div>'+
-    '<div class="dash-panels bottom-panels">'+panel('ความคืบหน้าการสำรวจ','target',coverage)+panel('สรุปผลการคัดกรอง NCD','chart',ncd)+'</div>'+
-    (a?dashboardTotals(a)+'<details class="dash-extra"><summary>ข้อมูลสุขภาพเพิ่มเติม</summary><div class="grid charts">'+donut(a.sex,a.people.length)+a.sections.filter((_,i)=>i!==3&&(sensitive||[0,1,5].includes(i))).map(s=>bars(...s)).join('')+'</div></details>':'')+
+    '<div class="dash-panels bottom-panels">'+panel('สรุปผลการคัดกรอง NCD','chart',ncd)+'</div>'+
+    (a?moreHealth(a,sensitive):'')+
     '</div><footer class="dash-footer">สุขภาพดี เริ่มได้ที่ชุมชน</footer>';
 }
 
@@ -531,16 +537,33 @@ function assessmentBadge(value) {
   const cls=['เร่งด่วน','ส่งต่อ'].includes(value)?'danger':['กลุ่มเสี่ยง','ต้องติดตามต่อ'].includes(value)?'warn':'';
   return '<span class="pill '+cls+'">'+esc(value)+'</span>';
 }
+function normalized(text){
+  return String(text??'').normalize('NFC').toLowerCase().replace(/[๐-๙]/g,c=>'๐๑๒๓๔๕๖๗๘๙'.indexOf(c)).replace(/\s+/g,'');
+}
+function houseQuery(q){
+  const m=/^(?:บ้านเลขที่|บ้าน|เลขที่)?(\d+(?:\/\d+)?)$/.exec(q);
+  return m?.[1];
+}
+function matchesRecord(kind,r,q,memberHomes){
+  if(!q)return true;
+  const h=houseOf(kind,r),number=houseQuery(q);
+  if(number)return normalized(h?.data.number)===number;
+  if(q.startsWith('รหัส:'))return normalized(h?.data.code)===q.slice(5);
+  if(kind==='house'&&memberHomes.has(r.id))return true;
+  const visible=state.schema[kind].fields.map(f=>r.data[f.name]);
+  return [nameOf(kind,r),h?.data.head,h?.data.code,...visible].some(v=>normalized(v).includes(q));
+}
 function records(kind) {
   if(!state.schema[kind])return '<article class="card empty">บัญชีนี้ไม่มีสิทธิ์เข้าถึงข้อมูลหมวดนี้</article>';
   const spec=state.schema[kind];
   const keys=(short[kind]||spec.fields.slice(0,4).map(f=>f.name)).filter(k=>spec.fields.some(f=>f.name===k));
-  const list=rows(kind).filter(r=>[nameOf(kind,r),r.id,...Object.values(r.data)].join(' ').toLocaleLowerCase().includes(search.toLocaleLowerCase()));
-
+  const q=normalized(search);
+  const memberHomes=new Set(kind==='house'&&q?rows('person').filter(p=>normalized(p.data.name).includes(q)).map(p=>p.parent):[]);
+  const list=rows(kind).filter(r=>matchesRecord(kind,r,q,memberHomes));
   const display=kind==='economy'?'<div class="grid charts">'+bars('ช่วงรายได้ต่อเดือน',options(kind,'income').map(k=>[k,list.filter(r=>val(r,'income')===k).length]),list.length)+bars('ความเพียงพอของรายได้',options(kind,'adequacy').map(k=>[k,list.filter(r=>val(r,'adequacy')===k).length]),list.length)+'</div>':kind==='access'?'<div class="grid charts">'+bars('ปัญหาการเข้าถึงบริการสุขภาพ',options('access','issues').map(x=>[x,list.filter(r=>(r.data.issues||[]).includes(x)).length]),list.length)+'</div>':'';
-  return '<div class="row section-title"><h1>'+esc(spec.title)+'</h1><div class="lookup"><label>'+(kind==='house'?'ค้นหาครัวเรือน':'ค้นหา')+'<input type="search" id="search" placeholder="'+(kind==='house'?'รหัสครัวเรือน หรือบ้านเลขที่':'ชื่อ บ้านเลขที่ หรือข้อมูลในรายการ')+'"  value="'+esc(search)+'"></label><button class="primary" data-add="'+kind+'">＋ เพิ่มข้อมูล</button></div></div>'+
+  return '<div class="section-title record-heading"><h1>'+esc(spec.title)+'</h1><div class="lookup"><label>'+(kind==='house'?'ค้นหาครัวเรือน':'ค้นหา')+'<input type="search" id="search" placeholder="'+(kind==='house'?'ชื่อสมาชิก หัวหน้าครัวเรือน หรือบ้านเลขที่':'ชื่อ บ้านเลขที่ หรือข้อมูลในรายการ')+'"  value="'+esc(search)+'"></label><button class="primary" data-add="'+kind+'">＋ เพิ่มข้อมูล</button></div><small class="muted">พิมพ์เลขบ้านเพื่อค้นหาแบบตรงตัว หรือพิมพ์ รหัส: ตามด้วยรหัสครัวเรือน</small></div>'+
 
-  '<section class="card"><div id="table">'+tableHTML()+'</div></section>'+display;
+  '<div id="table"><section class="card">'+tableHTML()+'</section>'+display+'</div>';
 
   function tableHTML(){
     if(!list.length)return '<p class="empty">ยังไม่มีรายการที่ตรงกับการค้นหา</p>';
@@ -716,12 +739,28 @@ function edit(kind,id='',preset='',consent=false,queued=null){
   }
   const fieldHTMLFor=(group,f)=>'<div data-field="'+esc(f.name)+'" class="'+(['multi','area','partial'].includes(f.type)?'wide':'')+'">'+fieldHTML(f,record)+'</div>';
   editor.innerHTML='<form id="recordForm" novalidate><div class="dialog-inner"><div class="row"><h2>'+esc((id?'แก้ไข · ':'เพิ่ม · ')+spec.title)+'</h2><button type="button" data-action="close">ปิด</button></div>'+
-    parentHtml+'<p class="notice" id="formProgress" role="status"></p><progress id="surveyProgress" max="100" value="0" aria-label="ความคืบหน้าการกรอก"></progress>'+
+    (spec.scope==='person'&&!id?'<label class="wide">ค้นหาสมาชิก<input id="memberQuery" type="search" autocomplete="off" placeholder="พิมพ์ชื่อ นามสกุล หรือบ้านเลขที่" aria-controls="parent"></label><div id="memberMatches" role="status"></div>':'')+parentHtml+'<p class="notice" id="formProgress" role="status"></p><progress id="surveyProgress" max="100" value="0" aria-label="ความคืบหน้าการกรอก"></progress>'+
     '<div class="step-nav" aria-label="หมวดแบบสำรวจ">'+[...groups.keys()].map((g,i)=>'<button type="button" data-step="'+i+'">'+esc(g)+'</button>').join('')+'</div>'+
     [...groups].map(([g,fields],i)=>'<section class="survey-step" data-panel="'+i+'"><h3>'+esc(g)+'</h3><div class="formgrid">'+fields.map(f=>fieldHTMLFor(g,f)).join('')+(kind==='health'&&g==='สัดส่วนร่างกาย'?'<label>ค่าดัชนีมวลกาย (BMI) · เกณฑ์เอเชีย<output id="bmi"></output></label>':'')+(g==='พิกัด GPS'?geoButtons():'')+'</div></section>').join('')+
     '</div><div class="dialog-foot"><p class="alert" role="status" id="saveStatus"></p><div class="row"><button type="button" id="nextStep">หมวดถัดไป</button><button class="primary">บันทึกข้อมูล</button></div></div></form>';
   const form=editor.querySelector('form');
   const parent=form.querySelector('#parent');
+  const memberQuery=form.querySelector('#memberQuery');
+  if(memberQuery){
+    const choices=[...parent.options].slice(1);
+    const hint=form.querySelector('#memberMatches');
+    memberQuery.oninput=()=>{
+      const q=normalized(memberQuery.value),number=houseQuery(q);
+      const matches=choices.filter((opt,i)=>number?normalized(houseOf('person',parents[i])?.data.number)===number:normalized(opt.text).includes(q));
+      parent.replaceChildren(new Option(matches.length?'เลือกสมาชิก':'ไม่พบสมาชิก',''),...matches);
+      parent.value='';
+      parent.size=q&&matches.length?Math.min(6,matches.length+1):1;
+      hint.textContent='พบ '+matches.length+' คน'+(matches.length?' · เลือกสมาชิกจากรายการ':'');
+      conditions();
+    };
+    memberQuery.onkeydown=e=>{if(['Enter','ArrowDown'].includes(e.key)){e.preventDefault();parent.focus()}};
+    parent.addEventListener('change',()=>{if(parent.value)parent.size=1});
+  }
   const status=form.querySelector('#saveStatus');
   const panels=[...form.querySelectorAll('.survey-step')];
   const controls=[...form.querySelectorAll('[data-step]')];
